@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: api-sentinel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: apisentinel
+      POSTGRES_PASSWORD: apisentinel_local_password
+      POSTGRES_DB: apisentinel
+    ports:
+      - "5433:5432"
+    volumes:
+      - api_sentinel_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apisentinel -d apisentinel"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  api_sentinel_pgdata:
+
