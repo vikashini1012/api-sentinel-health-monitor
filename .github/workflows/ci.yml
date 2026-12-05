@@ -27,3 +27,7 @@ jobs:
         run: npm run build
       - name: Run API tests
         run: npm test
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - name: Run dashboard browser tests
+        run: npm run test:e2e
