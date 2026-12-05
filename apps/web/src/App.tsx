@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, CirclePlus, Clock3, Pencil, Play, RefreshCw, ShieldCheck, Trash2, Pause, XCircle } from "lucide-react";
 
-const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001";
+const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 type Check = { id: string; checkedAt: string; success: boolean; statusCode: number | null; latencyMs: number | null; error: string | null };
 type Endpoint = { id: string; name: string; url: string; expectedStatus: number; timeoutMs: number; intervalSeconds: number; enabled: boolean; checks?: Check[] };
 type FormData = { name: string; url: string; expectedStatus: number; timeoutMs: number; intervalSeconds: number; enabled: boolean };
