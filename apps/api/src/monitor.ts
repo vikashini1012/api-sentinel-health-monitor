@@ -24,12 +24,15 @@ function requestPinned(url: URL, ipv4: string[], timeoutMs: number): Promise<{ s
         }
       }
     }, res => {
-      res.resume();
-      res.on("end", () => {
-        if (settled) return;
-        settled = true;
-        resolve({ statusCode: res.statusCode ?? 0, latencyMs: Math.round(performance.now() - started) });
-      });
+      if (settled) return;
+      settled = true;
+      // Health checks need response headers, not the full response body. Destroying
+      // the response here prevents a target from making the monitor download an
+      // unbounded payload. Latency therefore measures time to response headers.
+      const statusCode = res.statusCode ?? 0;
+      const latencyMs = Math.round(performance.now() - started);
+      res.destroy();
+      resolve({ statusCode, latencyMs });
     });
     req.on("timeout", () => req.destroy(new Error(`Request timed out after ${timeoutMs} ms.`)));
     req.on("error", finishError);
