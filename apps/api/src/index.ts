@@ -3,14 +3,28 @@ import { prisma } from "./db";
 import { startScheduler } from "./scheduler";
 
 const port = Number(process.env.API_PORT || 5000);
-const server = app.listen(port, () => {
+const server = app.listen(port, "0.0.0.0", () => {
   console.log(`API Sentinel API running at http://localhost:${port}`);
   startScheduler();
 });
 
-async function shutdown() {
-  server.close();
-  await prisma.$disconnect();
+let shuttingDown = false;
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received; shutting down API Sentinel`);
+  const forceExit = setTimeout(() => process.exit(1), 10_000);
+  forceExit.unref();
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+      clearTimeout(forceExit);
+      process.exit(0);
+    } catch (error) {
+      console.error("Database disconnect failed:", error);
+      process.exit(1);
+    }
+  });
 }
-process.on("SIGINT", () => { void shutdown(); });
-process.on("SIGTERM", () => { void shutdown(); });
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
