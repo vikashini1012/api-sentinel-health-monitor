@@ -1,0 +1,29 @@
+name: API Sentinel CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://apisentinel:ci_password@localhost:5432/apisentinel?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma Client
+        run: npm run db:generate
+      - name: Build API and frontend
+        run: npm run build
+      - name: Run API tests
+        run: npm test
