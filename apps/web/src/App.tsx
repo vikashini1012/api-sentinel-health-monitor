@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, CirclePlus, Clock3, Pencil, Play, RefreshCw, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, CirclePlus, Clock3, Pencil, Play, RefreshCw, ShieldCheck, Trash2, Pause, XCircle } from "lucide-react";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:5001";
 type Check = { id: string; checkedAt: string; success: boolean; statusCode: number | null; latencyMs: number | null; error: string | null };
 type Endpoint = { id: string; name: string; url: string; expectedStatus: number; timeoutMs: number; intervalSeconds: number; enabled: boolean; checks?: Check[] };
-type FormData = { name: string; url: string; expectedStatus: number; timeoutMs: number; intervalSeconds: number };
-const emptyForm: FormData = { name: "", url: "", expectedStatus: 200, timeoutMs: 5000, intervalSeconds: 300 };
+type FormData = { name: string; url: string; expectedStatus: number; timeoutMs: number; intervalSeconds: number; enabled: boolean };
+const emptyForm: FormData = { name: "", url: "", expectedStatus: 200, timeoutMs: 5000, intervalSeconds: 300, enabled: true };
 
 export default function App() {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
@@ -28,8 +28,8 @@ export default function App() {
   }, []);
   useEffect(() => { void refresh(); const timer = window.setInterval(() => void refresh(), 15000); return () => window.clearInterval(timer); }, [refresh]);
   const selectedEndpoint = endpoints.find(e => e.id === selected) ?? null;
-  const healthy = endpoints.filter(e => e.checks?.[0]?.success).length;
-  const failed = endpoints.filter(e => e.checks?.[0] && !e.checks[0].success).length;
+  const healthy = endpoints.filter(e => e.enabled && e.checks?.[0]?.success).length;
+  const failed = endpoints.filter(e => e.enabled && e.checks?.[0] && !e.checks[0].success).length;
   const avgLatency = useMemo(() => {
     const values = endpoints.map(e => e.checks?.[0]?.latencyMs).filter((v): v is number => typeof v === "number");
     return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
@@ -40,7 +40,22 @@ export default function App() {
     catch { setChecks([]); }
   }
   function startCreate() { setEditing(null); setForm(emptyForm); setShowForm(true); setNotice(""); }
-  function startEdit(e: Endpoint) { setEditing(e.id); setForm({ name: e.name, url: e.url, expectedStatus: e.expectedStatus, timeoutMs: e.timeoutMs, intervalSeconds: e.intervalSeconds }); setShowForm(true); }
+  function startEdit(e: Endpoint) { setEditing(e.id); setForm({ name: e.name, url: e.url, expectedStatus: e.expectedStatus, timeoutMs: e.timeoutMs, intervalSeconds: e.intervalSeconds, enabled: e.enabled }); setShowForm(true); }
+  async function toggleEndpoint(endpoint: Endpoint) {
+    setError(""); setNotice("");
+    try {
+      const response = await fetch(`${API}/api/endpoints/${endpoint.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !endpoint.enabled })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not update monitoring state.");
+      setNotice(endpoint.enabled ? "Scheduled checks paused." : "Scheduled checks enabled.");
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update monitoring state.");
+    }
+  }
   async function submitForm(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
@@ -94,10 +109,10 @@ export default function App() {
         <div className="table-wrap"><table><thead><tr><th>ENDPOINT</th><th>STATUS</th><th>LATENCY</th><th>EXPECTED</th><th>LAST CHECK</th><th>ACTIONS</th></tr></thead><tbody>
           {endpoints.map(e => { const c = e.checks?.[0]; return <tr key={e.id} className={selected === e.id ? "selected-row" : ""}>
             <td><button className="endpoint-name" onClick={() => void loadHistory(e.id)}>{e.name}</button><div className="url">{e.url}</div></td>
-            <td>{!c ? <span className="status unknown"><span/> Not checked</span> : c.success ? <span className="status healthy"><span/> Healthy</span> : <span className="status down"><span/> Failing</span>}</td>
+            <td>{!e.enabled ? <span className="status unknown"><span/> Paused</span> : !c ? <span className="status unknown"><span/> Not checked</span> : c.success ? <span className="status healthy"><span/> Healthy</span> : <span className="status down"><span/> Failing</span>}</td>
             <td className="mono">{c?.latencyMs != null ? `${c.latencyMs} ms` : "—"}</td><td><span className="code-pill">HTTP {e.expectedStatus}</span></td>
             <td className="last-check">{c ? new Date(c.checkedAt).toLocaleString() : "Never"}</td>
-            <td><div className="actions"><button title="Run check" disabled={checkingId === e.id} onClick={() => void runCheck(e.id)} className="icon-button run">{checkingId === e.id ? <RefreshCw size={16} className="spin"/> : <Play size={16}/>}</button><button title="Edit endpoint" onClick={() => startEdit(e)} className="icon-button"><Pencil size={16}/></button><button title="Delete endpoint" onClick={() => void deleteEndpoint(e)} className="icon-button danger"><Trash2 size={16}/></button></div></td>
+            <td><div className="actions"><button title={e.enabled ? "Pause scheduled checks" : "Enable scheduled checks"} onClick={() => void toggleEndpoint(e)} className="icon-button">{e.enabled ? <Pause size={16}/> : <Play size={16}/>}</button><button title="Run check" disabled={checkingId === e.id} onClick={() => void runCheck(e.id)} className="icon-button run">{checkingId === e.id ? <RefreshCw size={16} className="spin"/> : <Play size={16}/>}</button><button title="Edit endpoint" onClick={() => startEdit(e)} className="icon-button"><Pencil size={16}/></button><button title="Delete endpoint" onClick={() => void deleteEndpoint(e)} className="icon-button danger"><Trash2 size={16}/></button></div></td>
           </tr>; })}
         </tbody></table></div>}
       </section>
@@ -112,6 +127,7 @@ export default function App() {
         <label>Endpoint URL<input required type="url" value={form.url} onChange={e => setForm({...form, url:e.target.value})} placeholder="https://api.example.com/health"/></label>
         <div className="form-grid"><label>Expected HTTP status<input required type="number" min={100} max={599} value={form.expectedStatus} onChange={e => setForm({...form, expectedStatus:Number(e.target.value)})}/></label><label>Timeout (ms)<input required type="number" min={500} max={30000} value={form.timeoutMs} onChange={e => setForm({...form, timeoutMs:Number(e.target.value)})}/></label></div>
         <label>Monitoring interval (seconds)<input required type="number" min={30} max={86400} value={form.intervalSeconds} onChange={e => setForm({...form, intervalSeconds:Number(e.target.value)})}/><small>Minimum 30 seconds. Scheduled checks start automatically when the API is running.</small></label>
+        <label className="toggle-field"><input type="checkbox" checked={form.enabled} onChange={e => setForm({...form, enabled:e.target.checked})}/> Enable scheduled checks for this endpoint</label>
         <div className="security-note"><ShieldCheck size={18}/><span>Safety checks reject private/local targets and redirects are not followed.</span></div>
         <div className="modal-actions"><button type="button" className="button secondary" onClick={() => setShowForm(false)}>Cancel</button><button disabled={busy} className="button primary">{busy ? "Saving…" : editing ? "Save changes" : "Register endpoint"} <ArrowUpRight size={16}/></button></div>
       </form></section></div>}
