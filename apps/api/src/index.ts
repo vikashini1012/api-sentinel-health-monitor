@@ -5,14 +5,15 @@ import { startScheduler } from "./scheduler";
 const port = Number(process.env.API_PORT || 5000);
 const server = app.listen(port, "0.0.0.0", () => {
   console.log(`API Sentinel API running at http://localhost:${port}`);
-  startScheduler();
 });
+const stopScheduler = startScheduler();
 
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`${signal} received; shutting down API Sentinel`);
+  stopScheduler();
   const forceExit = setTimeout(() => process.exit(1), 10_000);
   forceExit.unref();
   server.close(async () => {
