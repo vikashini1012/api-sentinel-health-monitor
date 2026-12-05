@@ -7,7 +7,7 @@ function ipv4ToInt(ip: string): number {
   return ip.split(".").reduce((acc, part) => ((acc << 8) | Number(part)) >>> 0, 0);
 }
 
-function isPublicIPv4(ip: string): boolean {
+export function isPublicIPv4(ip: string): boolean {
   if (net.isIP(ip) !== 4) return false;
   const n = ipv4ToInt(ip);
   const ranges: Array<[string, string]> = [
@@ -18,6 +18,9 @@ function isPublicIPv4(ip: string): boolean {
     ["169.254.0.0", "169.254.255.255"],
     ["172.16.0.0", "172.31.255.255"],
     ["192.0.0.0", "192.0.0.255"],
+    ["192.31.196.0", "192.31.196.255"],
+    ["192.52.193.0", "192.52.193.255"],
+    ["192.175.48.0", "192.175.48.255"],
     ["192.0.2.0", "192.0.2.255"],
     ["192.88.99.0", "192.88.99.255"],
     ["192.168.0.0", "192.168.255.255"],
