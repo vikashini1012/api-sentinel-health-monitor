@@ -45,7 +45,7 @@ test("registering an endpoint and pausing scheduled checks", async ({ page }) =>
   await expect(page.getByText("Not checked")).toBeVisible();
 
   await page.getByTitle("Pause scheduled checks").click();
-  await expect(page.getByText("Paused")).toBeVisible();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
   await expect(page.getByTitle("Enable scheduled checks")).toBeVisible();
 
   page.once("dialog", (dialog) => dialog.accept());
